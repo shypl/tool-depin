@@ -12,8 +12,6 @@ import kotlin.reflect.KVisibility
 import kotlin.reflect.full.declaredMembers
 import kotlin.reflect.full.hasAnnotation
 import kotlin.reflect.full.primaryConstructor
-import kotlin.reflect.jvm.internal.impl.descriptors.annotations.Annotated
-import kotlin.reflect.jvm.internal.impl.name.FqName
 import kotlin.reflect.jvm.jvmErasure
 
 internal fun <T : Any> createProxyFactory(injector: InjectorImpl, clazz: KClass<T>, members: List<ProxyFactoryMember>): T {
@@ -42,13 +40,9 @@ fun KClass<*>.checkClassInjectable() {
 }
 
 fun KClass<*>.getSupertypesWithAnnotation(clazz: KClass<out Annotation>): List<KClass<*>> {
-	val name = FqName(clazz.qualifiedName!!)
 	return supertypes
 		.asSequence()
-		.filter { t ->
-			//WTF: JetBrains, why KType not implements KAnnotatedElement?
-			(t::class.java.getDeclaredMethod("getType").invoke(t) as? Annotated)?.annotations?.hasAnnotation(name) ?: false
-		}
+		.filter { t -> t.annotations.any { clazz.isInstance(it) } }
 		.map { it.jvmErasure }
 		.toList()
 }

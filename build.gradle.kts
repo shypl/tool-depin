@@ -1,5 +1,5 @@
 plugins {
-	kotlin("jvm") version "2.1.10"
+	kotlin("jvm") version "2.3.0"
 	id("java-library")
 	id("maven-publish")
 	id("nebula.release") version "19.0.10"
@@ -24,7 +24,7 @@ dependencies {
 	implementation("org.shypl.tool:tool-logging:1.0.0")
 	
 	testImplementation(kotlin("test"))
-	testImplementation("ch.qos.logback:logback-classic:1.5.16")
+	testImplementation("ch.qos.logback:logback-classic:1.5.23")
 }
 
 java {
