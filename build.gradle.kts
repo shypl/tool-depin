@@ -1,5 +1,5 @@
 plugins {
-	kotlin("jvm") version "2.3.0"
+	kotlin("jvm") version "2.4.21"
 	id("java-library")
 	id("maven-publish")
 	id("nebula.release") version "19.0.10"
@@ -8,23 +8,21 @@ plugins {
 group = "org.shypl.tool"
 
 kotlin {
-	jvmToolchain(21)
+	jvmToolchain(25)
 }
 
 repositories {
 	mavenCentral()
-	maven("https://maven.pkg.github.com/shypl/packages").credentials {
-		username = ""
-		password = project.property("shypl.gpr.key") as String
-	}
+	mavenLocal()
+	maven("https://nexus.capjack.ru/repository/maven/")
 }
 
 dependencies {
 	implementation(kotlin("reflect"))
-	implementation("org.shypl.tool:tool-logging:1.0.0")
+	implementation("org.shypl.tool:tool-logging:2.0.0-SNAPSHOT")
 	
 	testImplementation(kotlin("test"))
-	testImplementation("ch.qos.logback:logback-classic:1.5.23")
+	testImplementation("ch.qos.logback:logback-classic:1.6.5")
 }
 
 java {
@@ -35,12 +33,17 @@ publishing {
 	publications.create<MavenPublication>("Library") {
 		from(components["java"])
 	}
-	repositories.maven("https://maven.pkg.github.com/shypl/packages").credentials {
-		username = project.property("shypl.gpr.user") as String
-		password = project.property("shypl.gpr.key") as String
+	repositories.maven {
+		name = "shyplMaven"
+		setUrl(providers.gradleProperty("shyplMavenUrl"))
+		credentials(PasswordCredentials::class)
 	}
 }
 
 tasks.release {
-	finalizedBy(tasks.publish)
+	dependsOn(tasks.publish)
+}
+
+tasks.withType<PublishToMavenRepository>().configureEach {
+	mustRunAfter(tasks.build, tasks.named("prepare"))
 }
