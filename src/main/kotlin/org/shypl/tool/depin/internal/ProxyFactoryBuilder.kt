@@ -26,7 +26,7 @@ internal class ProxyFactoryBuilder<T : Any>(
 			if (it is KFunction<*>)
 				ProxyFactoryMember(clazz, it, extractTarget(it))
 			else
-				throw InjectException("Only function allowed for proxy")
+				throw InjectException("Only functions are allowed in proxy factory '${clazz.qualifiedName}', found '${it.name}'")
 		}
 	
 	private val invocations: Map<Method, ProxyMethodInvocation> by lazy {

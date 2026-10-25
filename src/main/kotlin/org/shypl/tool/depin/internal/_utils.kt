@@ -12,9 +12,6 @@ import kotlin.reflect.KCallable
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
 import kotlin.reflect.KParameter
-import kotlin.reflect.KType
-import kotlin.reflect.KVisibility
-import kotlin.reflect.full.declaredMembers
 import kotlin.reflect.full.findAnnotation
 import kotlin.reflect.full.hasAnnotation
 import kotlin.reflect.full.isSubclassOf
@@ -94,11 +91,3 @@ internal fun KClass<*>.checkClassInjectable() {
 		throw InjectException("Class '$this' is not injectable and cannot be instantiated")
 	}
 }
-
-internal fun KClass<*>.getSupertypesWithAnnotation(clazz: KClass<out Annotation>): List<KType> {
-	return supertypes.filter { t -> t.annotations.any { clazz.isInstance(it) } }
-}
-
-internal inline fun <reified T : Annotation> KClass<*>.getSupertypesWithAnnotation() = getSupertypesWithAnnotation(T::class)
-
-internal inline val KClass<*>.publicDeclaredMembers: Collection<KCallable<*>> get() = declaredMembers.filter { it.visibility == KVisibility.PUBLIC }

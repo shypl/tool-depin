@@ -188,4 +188,53 @@ class TestInjectAnnotations {
 		assertSame(a, b)
 		assertSame(a, injector.get<StubNamedAutoBindedReceiver>().value)
 	}
+	
+	@Test
+	fun fail_on_InjectBind_function_with_parameters() {
+		val injector = Injector {}
+		
+		assertFailsWith<InjectException> {
+			injector.get<StubBindFunctionWithParameters>()
+		}
+	}
+	
+	@Test
+	fun proxyFactory_member_returning_factory() {
+		val injector = Injector {}
+		
+		val factory = injector.get<StubFactoryOfFactory>().createFactory()
+		
+		assertTrue(factory.createStorage() is StubStorageImpl)
+	}
+	
+	@Test
+	fun proxyFactory_member_returning_bound_factory() {
+		val injector = Injector {
+			bindFactory<StubUserFactory> { bind<StubUser, StubUserImpl>() }
+		}
+		
+		val users = injector.get<StubOuterFactory>().users()
+		
+		assertSame(injector.get<StubUserFactory>(), users)
+		assertEquals(7, users.createUser(7).id)
+	}
+	
+	@Test
+	fun proxyFactory_member_returning_bound_interface() {
+		val storage = StubStorageImpl()
+		val injector = Injector {
+			bind<StubStorage>(storage)
+		}
+		
+		assertSame(storage, injector.get<StubOuterFactory>().storage())
+	}
+	
+	@Test
+	fun bind_by_InjectBind_on_overridden_property() {
+		val injector = Injector {}
+		
+		val config = injector.get<StubConfigImpl>()
+		
+		assertSame(config.configStorage, injector.get<StubStorage>())
+	}
 }

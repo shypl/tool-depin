@@ -1,7 +1,9 @@
 package org.shypl.tool.depin
 
+import kotlin.reflect.typeOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 
 class TestTypedName {
 	
@@ -57,5 +59,12 @@ class TestTypedName {
 	fun type_Class() {
 		val value = "name".asNamedType<StubEmpty>()
 		assertEquals(StubEmpty::class, value.type)
+	}
+	
+	@Test
+	fun fail_on_full_type_not_matching_type() {
+		assertFailsWith<IllegalArgumentException> {
+			NamedType(Int::class, "name", typeOf<String>())
+		}
 	}
 }

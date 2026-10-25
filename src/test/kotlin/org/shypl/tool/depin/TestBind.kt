@@ -1,6 +1,7 @@
 package org.shypl.tool.depin
 
 import kotlin.test.Test
+import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
@@ -78,5 +79,17 @@ class TestBind {
 		}
 		
 		builder.build(false)
+	}
+	
+	@Test
+	fun fail_on_strong_injector() {
+		val builder = Injection().configure {
+			bind<Injector>(Injector {})
+		}
+		
+		val e = assertFailsWith<InjectException> {
+			builder.build(true)
+		}
+		assertContains(e.message!!, "injector itself")
 	}
 }

@@ -1,6 +1,7 @@
 package org.shypl.tool.depin
 
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -70,5 +71,27 @@ class TestSmartProducer {
 		val a = injector.get<StubUserManagerImpl>().storage
 		
 		assertSame(storage, a)
+	}
+	
+	@Test
+	fun fail_on_class_producer_of_wrong_type() {
+		val injector = Injector {
+			addSmartProducerForClass { if (it == StubStorage::class) "not a storage" else null }
+		}
+		
+		assertFailsWith<InjectException> {
+			injector.get<StubUserManagerImpl>()
+		}
+	}
+	
+	@Test
+	fun fail_on_parameter_producer_of_wrong_type() {
+		val injector = Injector {
+			addSmartProducerForParameter { if (it.name == "storage") 42 else null }
+		}
+		
+		assertFailsWith<InjectException> {
+			injector.get<StubUserManagerImpl>()
+		}
 	}
 }

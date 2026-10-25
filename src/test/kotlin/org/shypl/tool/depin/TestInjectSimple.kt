@@ -279,4 +279,39 @@ class TestInjectSimple {
 		
 		assertEquals(42, injector.get<StubFactoryWithDefault>().answer())
 	}
+	
+	@Test
+	fun fail_on_Any_without_binding() {
+		val injector = Injector {}
+		
+		assertFailsWith<InjectException> {
+			injector.get<StubNeedsAny>()
+		}
+	}
+	
+	@Test
+	fun default_value_for_Any_without_binding() {
+		val injector = Injector {}
+		
+		assertNull(injector.get<StubNeedsAnyWithDefault>().value)
+	}
+	
+	@Test
+	fun dependency_for_Any_from_single_binding() {
+		val empty = StubEmpty()
+		val injector = Injector {
+			bind(empty)
+		}
+		
+		assertSame(empty, injector.get<StubNeedsAny>().value)
+	}
+	
+	@Test
+	fun fail_on_arguments_for_instance_parameter() {
+		val injector = Injector {}
+		
+		assertFailsWith<InjectException> {
+			injector.getArguments(StubInjectTarget::member.parameters)
+		}
+	}
 }

@@ -2,7 +2,10 @@ package org.shypl.tool.depin.internal
 
 import org.shypl.tool.depin.InjectException
 import java.lang.reflect.InvocationHandler
+import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
+import java.util.Optional
+import java.util.concurrent.ConcurrentHashMap
 
 internal class ProxyInvocationHandler(
 	private val typeName: String,
@@ -10,39 +13,47 @@ internal class ProxyInvocationHandler(
 	private val methods: Map<Method, ProxyMethodInvocation>,
 ) : InvocationHandler {
 	
+	private val defaultImpls = ConcurrentHashMap<Method, Optional<Method>>()
+	
 	override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
-		var m = methods[method]
-		
-		if (m == null) {
-			when (method.name) {
-				"toString" -> return "$typeName\$Proxy"
-				"equals"   -> return proxy === args!![0]
-				"hashCode" -> return System.identityHashCode(proxy)
-			}
-			
-			if (method.isDefault) {
-				return InvocationHandler.invokeDefault(proxy, method, *(args ?: emptyArray()))
-			}
-			
-			m = findCompatible(method)
-				?: throw InjectException("Unsupported method '$method'")
+		methods[method]?.let {
+			return it.invoke(injector, args ?: emptyArray<Any?>())
 		}
 		
-		return m.invoke(injector, args ?: emptyArray<Any?>())
+		when (method.name) {
+			"toString" -> return "$typeName\$Proxy"
+			"equals"   -> return proxy === args!![0]
+			"hashCode" -> return System.identityHashCode(proxy)
+		}
+		
+		if (method.isDefault) {
+			return InvocationHandler.invokeDefault(proxy, method, *(args ?: emptyArray()))
+		}
+		
+		val defaultImpl = findDefaultImpl(method)
+			?: throw InjectException("Unsupported method '$method'")
+		
+		try {
+			return defaultImpl.invoke(null, proxy, *(args ?: emptyArray()))
+		}
+		catch (e: InvocationTargetException) {
+			throw e.targetException
+		}
 	}
 	
 	/**
-	 * A safety net for a [Method] that differs from the `javaMethod` of every member.
-	 * It is not expected in practice: [java.lang.reflect.Proxy] itself passes the member method with the most specific return type
-	 * among methods sharing a name and parameters, e.g. for a covariant override.
+	 * A Kotlin interface compiled without JVM default methods (`-jvm-default=disable`) keeps method bodies
+	 * in static methods of its nested `DefaultImpls` class, taking the receiver as the first argument.
 	 */
-	private fun findCompatible(method: Method): ProxyMethodInvocation? {
-		return methods.entries
-			.find { (m, _) ->
-				m.name == method.name
-					&& m.parameterTypes.contentEquals(method.parameterTypes)
-					&& method.returnType.isAssignableFrom(m.returnType)
-			}
-			?.value
+	private fun findDefaultImpl(method: Method): Method? {
+		return defaultImpls.computeIfAbsent(method) {
+			val owner = method.declaringClass
+			Optional.ofNullable(
+				owner.declaredClasses
+					.find { it.simpleName == "DefaultImpls" }
+					?.methods
+					?.find { it.name == method.name && it.parameterTypes.contentEquals(arrayOf(owner, *method.parameterTypes)) }
+			)
+		}.orElse(null)
 	}
 }

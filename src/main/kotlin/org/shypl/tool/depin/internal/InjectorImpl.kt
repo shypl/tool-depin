@@ -1,6 +1,5 @@
 package org.shypl.tool.depin.internal
 
-import org.shypl.tool.depin.Bind
 import org.shypl.tool.depin.Factory
 import org.shypl.tool.depin.Implementation
 import org.shypl.tool.depin.InjectException
@@ -31,9 +30,9 @@ internal class InjectorImpl : Injector {
 	private val producingStack = ProducingStack()
 	
 	/**
-	 * Per-key locks for instances bound by `@Bind` on first production; see [makeUnbound] and [findNamedBinding].
+	 * Locks of singleton bindings and of instances bound by `@Bind` on first production; see [makeUnbound] and [findNamedBinding].
 	 */
-	private val autoBindLocks = ConcurrentHashMap<Any, Any>()
+	val locks = KeyLocks()
 	
 	private val proxyFactoryBuilders = ConcurrentHashMap<KClass<*>, ProxyFactoryBuilder<*>>()
 	
@@ -62,10 +61,11 @@ internal class InjectorImpl : Injector {
 	override fun <T : Any> get(name: NamedType<T>): T {
 		logger.trace { "Getting '$name'" }
 		
-		val binding = findNamedBinding(name)
+		val binding = findNamedBinding(NameKey.of(name))
 			?: throw InjectException("Binding for '$name' is not defined")
 		
-		return binding.get()
+		@Suppress("UNCHECKED_CAST")
+		return binding.get() as T
 	}
 	
 	override fun get(parameter: KParameter): Any {
@@ -96,13 +96,17 @@ internal class InjectorImpl : Injector {
 	}
 	
 	private fun findParameterValue(parameter: KParameter): Any? {
+		if (parameter.kind != KParameter.Kind.VALUE) {
+			throw InjectException("Parameter '$parameter' is not a value parameter")
+		}
+		
 		val name = parameter.name!!
 		val type = parameter.type
 		
 		parameter.findAnnotation<Named>()?.let {
 			val n = it.name.ifEmpty { name }
 			logger.trace { "Supply parameter '$name:$type' by name '$n'" }
-			return findNamedBinding(NamedType(type.jvmErasure, n))?.get()
+			return findNamedBinding(NameKey(n, TypeKey.of(type)))?.get()
 		}
 		
 		registry.trySmartProduce(this, parameter)?.let {
@@ -129,7 +133,7 @@ internal class InjectorImpl : Injector {
 		val type = parameter.type.jvmErasure
 		
 		parameter.findAnnotation<Named>()?.let {
-			throw InjectException("Binding for '${NamedType(type, it.name.ifEmpty { parameter.name!! })}' is not defined")
+			throw InjectException("Binding for '${NameKey(it.name.ifEmpty { parameter.name!! }, TypeKey.of(parameter.type))}' is not defined")
 		}
 		
 		return makeUnbound(type)
@@ -138,17 +142,19 @@ internal class InjectorImpl : Injector {
 	/**
 	 * A class with `@Bind("name")` is made on the first lookup of that name, so it does not have to be requested by type first.
 	 */
-	private fun <T : Any> findNamedBinding(name: NamedType<T>): Binding<T>? {
-		registry.getBinding(name)?.let { return it }
+	private fun findNamedBinding(key: NameKey): Binding<*>? {
+		registry.getBinding(key)?.let { return it }
 		
-		if (name.type.findAnnotation<Bind>()?.name != name.name) {
+		val clazz = key.type.erasure
+		val selfKey = AutoBindPlan.of(clazz).selfKey
+		if (selfKey !is NameKey || selfKey.name != key.name || !key.type.accepts(selfKey.type)) {
 			return null
 		}
 		
-		return synchronized(autoBindLocks.computeIfAbsent(name) { Any() }) {
-			registry.getBinding(name) ?: run {
-				make(name.type)
-				registry.getBinding(name)
+		return locks.withLock(selfKey) {
+			registry.getBinding(key) ?: run {
+				make(clazz)
+				registry.getBinding(key)
 			}
 		}
 	}
@@ -158,11 +164,10 @@ internal class InjectorImpl : Injector {
 	 * Other classes, including ones with `@Bind("name")`, are made anew on every call.
 	 */
 	private fun <T : Any> makeUnbound(clazz: KClass<T>): T {
-		if (clazz.findAnnotation<Bind>()?.name?.isEmpty() != true) {
-			return make(clazz)
-		}
+		val selfKey = AutoBindPlan.of(clazz).selfKey as? TypeKey
+			?: return make(clazz)
 		
-		return synchronized(autoBindLocks.computeIfAbsent(TypeKey.of(clazz)) { Any() }) {
+		return locks.withLock(selfKey) {
 			registry.getBinding(clazz)?.get() ?: make(clazz)
 		}
 	}
@@ -172,36 +177,28 @@ internal class InjectorImpl : Injector {
 	}
 	
 	private fun <T : Any> bindProduced(clazz: KClass<T>, obj: T) {
+		val plan = AutoBindPlan.of(clazz)
 		val binding = InstanceBinding(obj)
 		
-		clazz.findAnnotation<Bind>()?.also {
-			if (it.name.isEmpty()) {
-				autoBind(registry.addBinding(TypeKey.of(clazz), binding)) { "Bind self '${clazz.qualifiedName}'" }
-			}
-			else {
-				autoBind(registry.addBinding(NamedType(clazz, it.name), binding)) { "Bind self '${clazz.qualifiedName}' by name '${it.name}'" }
-			}
+		plan.selfKey?.let {
+			autoBind(addBinding(it, binding)) { "Bind self '${clazz.qualifiedName}' as '$it'" }
 		}
 		
-		clazz.getSupertypesWithAnnotation<Bind>().forEach {
+		plan.supertypeKeys.forEach {
 			//TODO Bind by name
-			autoBind(registry.addBinding(TypeKey.of(it), binding)) { "Bind self '${clazz.qualifiedName}' as '$it'" }
+			autoBind(registry.addBinding(it, binding)) { "Bind self '${clazz.qualifiedName}' as '$it'" }
 		}
 		
-		clazz.publicDeclaredMembers
-			.filter { it.hasAnnotation<Bind>() }
-			.forEach {
-				val t = it.returnType
-				val a = it.findAnnotation<Bind>()!!
-				val b = MemberBinding<T>(obj, it)
-				
-				if (a.name.isEmpty()) {
-					autoBind(registry.addBinding(TypeKey.of(t), b)) { "Bind member '${clazz.qualifiedName}::${it.name}' as '$t'" }
-				}
-				else {
-					autoBind(registry.addBinding(NamedType(t.jvmErasure, a.name), b)) { "Bind member '${clazz.qualifiedName}::${it.name}' as '$t' by name '${a.name}'" }
-				}
-			}
+		plan.members.forEach {
+			autoBind(addBinding(it.key, MemberBinding<T>(obj, it.callable))) { "Bind member '${clazz.qualifiedName}::${it.callable.name}' as '${it.key}'" }
+		}
+	}
+	
+	private fun addBinding(key: BindingKey, binding: Binding<*>): Boolean {
+		return when (key) {
+			is TypeKey -> registry.addBinding(key, binding)
+			is NameKey -> registry.addBinding(key, binding)
+		}
 	}
 	
 	private inline fun autoBind(added: Boolean, message: () -> String) {

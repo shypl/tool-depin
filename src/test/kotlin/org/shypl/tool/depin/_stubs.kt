@@ -269,3 +269,76 @@ interface StubFactoryWithDefault {
 	
 	fun answer(): Int = 42
 }
+
+@Inject
+class StubNeedsAny(val value: Any)
+
+@Inject
+class StubNeedsAnyWithDefault(val value: Any? = null)
+
+@Inject
+class StubTypeParameterHolder<T : StubStorage>(val storage: T)
+
+@Inject
+class StubBindFunctionWithParameters {
+	@Bind
+	fun storage(id: Int): StubStorage = StubStorageImpl()
+}
+
+@Inject
+class StubNamedGenericConsumer(@Named("values") val strings: List<String>, @Named("values") val ints: List<Int>)
+
+@Inject
+class StubNullableArgumentConsumer(val strings: List<String?>)
+
+@Factory
+interface StubFactoryOfFactory {
+	fun createFactory(): StubAutoFactory
+}
+
+open class StubProviderBase<T>(private val value: T) : @Bind StubProvider<T> {
+	@Bind
+	val inherited: T get() = value
+	
+	override fun provide(): T = value
+}
+
+@Inject
+class StubDerivedProvider : StubProviderBase<String>("derived")
+
+@Inject
+class StubGenericProvider<T> : @Bind StubProvider<T> {
+	override fun provide(): T = throw UnsupportedOperationException()
+}
+
+@Inject
+class StubGenericHolder<T> {
+	@Bind
+	val list: List<T> = emptyList()
+}
+
+@Factory
+interface StubOuterFactory {
+	fun users(): StubUserFactory
+	
+	fun storage(): StubStorage
+}
+
+interface StubConfig {
+	@Bind
+	val configStorage: StubStorage
+}
+
+@Inject
+class StubConfigImpl : StubConfig {
+	override val configStorage: StubStorage = StubStorageImpl()
+}
+
+@Inject
+class StubMutableListConsumer(val strings: MutableList<String>)
+
+
+@Factory
+interface StubProviderFactory {
+	fun strings(): StubProvider<String>
+}

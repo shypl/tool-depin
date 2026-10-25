@@ -1,11 +1,14 @@
 package org.shypl.tool.depin
 
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.CyclicBarrier
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 class TestConcurrency {
 	
@@ -63,5 +66,34 @@ class TestConcurrency {
 		t.join(5000)
 		
 		assertNotNull(storage)
+	}
+	
+	@Test
+	fun circular_dependency_between_threads_not_deadlocked() {
+		val latch = CountDownLatch(2)
+		val injector = Injector {
+			bindInjected<StubStorage> {
+				latch.countDown()
+				latch.await(5, TimeUnit.SECONDS)
+				get<StubUser>()
+				StubStorageImpl()
+			}
+			bindInjected<StubUser> {
+				latch.countDown()
+				latch.await(5, TimeUnit.SECONDS)
+				get<StubStorage>()
+				StubUserImpl(1)
+			}
+		}
+		
+		val errors = arrayOfNulls<Throwable>(2)
+		val threads = listOf(
+			thread(isDaemon = true) { errors[0] = runCatching { injector.get<StubStorage>() }.exceptionOrNull() },
+			thread(isDaemon = true) { errors[1] = runCatching { injector.get<StubUser>() }.exceptionOrNull() },
+		)
+		threads.forEach { it.join(10000) }
+		
+		assertTrue(threads.none { it.isAlive })
+		assertTrue(errors.all { it is InjectException })
 	}
 }

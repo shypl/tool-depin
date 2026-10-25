@@ -8,8 +8,11 @@ import kotlin.reflect.full.instanceParameter
 import kotlin.reflect.full.valueParameters
 import kotlin.reflect.typeOf
 
+/**
+ * A non-generic type is looked up by its class, avoiding the cost of `typeOf`.
+ */
 inline fun <reified T : Any> Injector.get(): T {
-	return get(typeOf<T>())
+	return if (T::class.typeParameters.isEmpty()) get(T::class) else get(typeOf<T>())
 }
 
 inline fun <reified T : Any> Injector.get(name: String): T {
