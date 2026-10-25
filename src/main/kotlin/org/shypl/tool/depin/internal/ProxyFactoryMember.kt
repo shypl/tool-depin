@@ -1,31 +1,37 @@
 package org.shypl.tool.depin.internal
 
 import org.shypl.tool.depin.InjectException
-import org.shypl.tool.depin.Injector
 import kotlin.reflect.KClass
 import kotlin.reflect.KFunction
 import kotlin.reflect.KParameter
+import kotlin.reflect.full.isSubtypeOf
 import kotlin.reflect.full.valueParameters
 
-internal typealias ProxyFactoryMemberArgument = (Injector, Array<*>) -> Any?
+internal typealias ProxyFactoryMemberArgument = (InjectorImpl, Array<*>) -> Any?
 
 internal class ProxyFactoryMember(
-	var clazz: KClass<*>,
-	var member: KFunction<*>,
+	val clazz: KClass<*>,
+	val member: KFunction<*>,
 	var target: KClass<*>,
 ) {
 	
-	fun compileArguments(): List<ProxyFactoryMemberArgument> {
+	/**
+	 * A member parameter is passed to a constructor parameter of the same type or of its supertype;
+	 * among several candidates an exact type wins, then a matching name, then the declaration order.
+	 */
+	fun compileArguments(target: KClass<*>): List<ProxyFactoryMemberArgument> {
 		
 		target.checkClassInjectable()
 		
-		val classParameters = target.extractPrimaryConstructor().valueParameters
+		val classParameters =
+			if (target.objectInstance != null) emptyList()
+			else target.extractPrimaryConstructor().valueParameters
 		val memberParameters = member.valueParameters.toMutableList()
 		
 		val args = classParameters.map { classParameter ->
-			val suitableMemberParameters = memberParameters.filter {
-				it.type == classParameter.type
-			}
+			val suitableMemberParameters = memberParameters
+				.filter { it.type == classParameter.type }
+				.ifEmpty { memberParameters.filter { it.type.isSubtypeOf(classParameter.type) } }
 			
 			if (suitableMemberParameters.isNotEmpty()) {
 				val memberParameter =
@@ -53,6 +59,6 @@ internal class ProxyFactoryMember(
 	}
 	
 	private fun createInjectableArgument(parameter: KParameter): ProxyFactoryMemberArgument {
-		return { injector, _ -> injector.get(parameter) }
+		return { injector, _ -> injector.getArgument(parameter) }
 	}
 }

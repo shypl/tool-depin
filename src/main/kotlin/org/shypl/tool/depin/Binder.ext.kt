@@ -4,28 +4,29 @@ import org.shypl.tool.depin.internal.findAnnotationDirect
 import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
 import kotlin.reflect.full.isSubclassOf
+import kotlin.reflect.typeOf
 
 inline fun <reified T : Any> Binder.bind(instance: T) =
-	bindInstance(T::class, instance)
+	bindInstance(typeOf<T>(), instance)
 
 inline fun <reified T : Any, reified D : T> Binder.bind() =
-	bind(T::class, D::class)
+	bind(typeOf<T>(), D::class)
 
 inline fun <reified T : Any> Binder.bind(noinline producer: () -> T) =
-	bind(T::class, producer)
+	bind(typeOf<T>(), producer)
 
 inline fun <reified T : Any> Binder.bindInjected(noinline producer: Injector.() -> T) =
-	bindInjected(T::class, producer)
+	bindInjected(typeOf<T>(), producer)
 
 
 inline fun <reified T : Any, reified D : T> Binder.bindSupplier() =
-	bindSupplier(T::class, D::class)
+	bindSupplier(typeOf<T>(), D::class)
 
 inline fun <reified T : Any> Binder.bindSupplier(noinline producer: () -> T) =
-	bindSupplier(T::class, producer)
+	bindSupplier(typeOf<T>(), producer)
 
 inline fun <reified T : Any> Binder.bindSupplierInjected(noinline producer: Injector.() -> T) =
-	bindSupplierInjected(T::class, producer)
+	bindSupplierInjected(typeOf<T>(), producer)
 
 
 inline fun <T : Any, reified D : T> Binder.bind(name: NamedType<T>) =
@@ -35,20 +36,20 @@ inline fun <T : Any, reified D : T> Binder.bindSupplier(name: NamedType<T>) =
 	bindSupplier(name, D::class)
 
 
-inline fun <reified T : Any> Binder.bindFactory(noinline init: Binder.Factory.() -> Unit = {}) =
+inline fun <reified T : Any> Binder.bindFactory(noinline init: Binder.FactoryBinder.() -> Unit = {}) =
 	bindFactory(T::class, init)
 
-inline fun <reified T : Any> Binder.bindFactorySupplier(noinline init: Binder.Factory.() -> Unit = {}) =
+inline fun <reified T : Any> Binder.bindFactorySupplier(noinline init: Binder.FactoryBinder.() -> Unit = {}) =
 	bindFactorySupplier(T::class, init)
 
 
-inline fun <T : Any, reified F : T> Binder.bindFactory(name: NamedType<T>, noinline init: Binder.Factory.() -> Unit = {}) =
+inline fun <T : Any, reified F : T> Binder.bindFactory(name: NamedType<T>, noinline init: Binder.FactoryBinder.() -> Unit = {}) =
 	bindFactory(name, F::class, init)
 
-inline fun <T : Any, reified F : T> Binder.bindFactorySupplier(name: NamedType<T>, noinline init: Binder.Factory.() -> Unit = {}) =
+inline fun <T : Any, reified F : T> Binder.bindFactorySupplier(name: NamedType<T>, noinline init: Binder.FactoryBinder.() -> Unit = {}) =
 	bindFactorySupplier(name, F::class, init)
 
-inline fun <reified T : Any, reified I : T> Binder.Factory.bind() =
+inline fun <reified T : Any, reified I : T> Binder.FactoryBinder.bind() =
 	bind(T::class, I::class)
 
 
@@ -90,7 +91,7 @@ inline fun <reified A : Annotation> Binder.addSmartProducerForAnnotatedClassInje
 inline fun <reified A : Annotation> Binder.addSmartProducerForAnnotatedParameter(noinline producer: (A, KParameter) -> Any?) =
 	addSmartProducerForAnnotatedParameter(A::class, producer)
 
-inline fun <reified A : Annotation> Binder.addSmartProducerForAnnotatedParameterInject(noinline producer: (Injector, A, KParameter) -> Any?) =
+inline fun <reified A : Annotation> Binder.addSmartProducerForAnnotatedParameterInject(noinline producer: Injector.(A, KParameter) -> Any?) =
 	addSmartProducerForAnnotatedParameterInject(A::class, producer)
 
 

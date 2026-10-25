@@ -3,44 +3,46 @@ package org.shypl.tool.depin.internal
 import org.shypl.tool.depin.InjectException
 import java.lang.reflect.InvocationHandler
 import java.lang.reflect.Method
-import kotlin.reflect.jvm.javaMethod
 
 internal class ProxyInvocationHandler(
 	private val typeName: String,
 	private val injector: InjectorImpl,
-	members: List<ProxyFactoryMember>,
+	private val methods: Map<Method, ProxyMethodInvocation>,
 ) : InvocationHandler {
 	
-	private val methods = members.associate {
-		it.member.javaMethod!! to MethodInvocation(it)
-	}
-	
-	override fun invoke(proxy: Any, method: Method, args: Array<Any>?): Any {
+	override fun invoke(proxy: Any, method: Method, args: Array<Any?>?): Any? {
 		var m = methods[method]
 		
 		if (m == null) {
 			when (method.name) {
 				"toString" -> return "$typeName\$Proxy"
 				"equals"   -> return proxy === args!![0]
-				"hashCode" -> return hashCode()
+				"hashCode" -> return System.identityHashCode(proxy)
 			}
-			//TODO Find method by name, arguments and return type
-			m = methods.keys.find { it.name == method.name }
-				?.let { methods[it] }
+			
+			if (method.isDefault) {
+				return InvocationHandler.invokeDefault(proxy, method, *(args ?: emptyArray()))
+			}
+			
+			m = findCompatible(method)
 				?: throw InjectException("Unsupported method '$method'")
 		}
 		
-		return m.invoke(args ?: emptyArray())
+		return m.invoke(injector, args ?: emptyArray<Any?>())
 	}
 	
-	private inner class MethodInvocation(method: ProxyFactoryMember) {
-		
-		private val clazz = method.target
-		private val arguments = method.compileArguments()
-		
-		fun invoke(receivedArgs: Array<Any>): Any {
-			return injector.produce(clazz, arguments, receivedArgs)
-		}
+	/**
+	 * A safety net for a [Method] that differs from the `javaMethod` of every member.
+	 * It is not expected in practice: [java.lang.reflect.Proxy] itself passes the member method with the most specific return type
+	 * among methods sharing a name and parameters, e.g. for a covariant override.
+	 */
+	private fun findCompatible(method: Method): ProxyMethodInvocation? {
+		return methods.entries
+			.find { (m, _) ->
+				m.name == method.name
+					&& m.parameterTypes.contentEquals(method.parameterTypes)
+					&& method.returnType.isAssignableFrom(m.returnType)
+			}
+			?.value
 	}
-	
 }

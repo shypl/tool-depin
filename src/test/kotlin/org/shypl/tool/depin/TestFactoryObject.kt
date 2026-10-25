@@ -39,8 +39,8 @@ class TestFactoryObject {
 	@Test
 	fun check_equals_false() {
 		val injector = Injector {}
-		val a = injector.get<StubAutoFactory>().hashCode()
-		val b = injector.get<StubAutoFactory>().hashCode()
+		val a = injector.get<StubAutoFactory>()
+		val b = injector.get<StubAutoFactory>()
 		
 		@Suppress("ReplaceCallWithBinaryOperator")
 		assertFalse(a.equals(b))
@@ -52,8 +52,8 @@ class TestFactoryObject {
 			bindFactory<StubAutoFactory>()
 		}
 		
-		val a = injector.get<StubAutoFactory>().hashCode()
-		val b = injector.get<StubAutoFactory>().hashCode()
+		val a = injector.get<StubAutoFactory>()
+		val b = injector.get<StubAutoFactory>()
 		
 		@Suppress("ReplaceCallWithBinaryOperator")
 		assertTrue(a.equals(b))

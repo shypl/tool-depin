@@ -1,25 +1,23 @@
 package org.shypl.tool.depin.internal
 
-import kotlin.reflect.KClass
-
-internal class ProducingStack : Iterable<KClass<*>> {
-	private val list = object : ThreadLocal<MutableList<KClass<*>>>() {
-		override fun initialValue(): MutableList<KClass<*>> = mutableListOf()
+internal class ProducingStack : Iterable<Any> {
+	private val list = object : ThreadLocal<MutableList<Any>>() {
+		override fun initialValue(): MutableList<Any> = mutableListOf()
 	}
 	
-	fun contains(clazz: KClass<*>): Boolean {
-		return list.get().contains(clazz)
+	fun contains(entry: Any): Boolean {
+		return list.get().contains(entry)
 	}
 	
-	fun add(clazz: KClass<*>) {
-		list.get().add(clazz)
+	fun add(entry: Any) {
+		list.get().add(entry)
 	}
 	
 	fun remove() {
 		list.get().apply { removeAt(lastIndex) }
 	}
 	
-	override fun iterator(): Iterator<KClass<*>> {
+	override fun iterator(): Iterator<Any> {
 		return list.get().iterator()
 	}
 }

@@ -5,9 +5,13 @@ import kotlin.reflect.KClass
 
 internal class ImplementationBinding<T : Any>(
 	injector: InjectorImpl,
+	key: Any,
 	private val target: KClass<out T>,
-) : InjectedBinding<T>(injector) {
-	override fun get(): T {
-		return injector.get(target)
+) : InjectedBinding<T>(injector, key) {
+	/**
+	 * A concrete target is made anew even if it has its own binding, so the supplier never returns a shared instance.
+	 */
+	override fun provide(): T {
+		return if (target.java.isInterface || target.isAbstract) injector.get(target) else injector.make(target)
 	}
 }

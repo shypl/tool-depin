@@ -1,6 +1,7 @@
 package org.shypl.tool.depin
 
 import kotlin.test.Test
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class TestSmartProducer {
@@ -54,5 +55,20 @@ class TestSmartProducer {
 		val a = injector.get<StubUserManagerImpl>().storage
 		
 		assertTrue(a is StubStorageImpl)
+	}
+	
+	@Test
+	fun for_annotated_parameter_injected() {
+		val storage = StubStorageImpl()
+		val injector = Injector {
+			bind(storage)
+			addSmartProducerForAnnotatedParameterInject<StubParameter> { _, _ ->
+				get<StubStorageImpl>()
+			}
+		}
+		
+		val a = injector.get<StubUserManagerImpl>().storage
+		
+		assertSame(storage, a)
 	}
 }

@@ -11,6 +11,9 @@ import org.shypl.tool.depin.internal.bindings.ReplaceBindingTyped
 import org.shypl.tool.depin.internal.bindings.SupplierBinding
 import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
+import kotlin.reflect.KType
+import kotlin.reflect.full.starProjectedType
+import kotlin.reflect.jvm.jvmErasure
 
 internal class BinderImpl(
 	private val injector: InjectorImpl,
@@ -18,45 +21,74 @@ internal class BinderImpl(
 ) : Binder {
 	
 	override fun <T : Any> bindInstance(clazz: KClass<T>, instance: T) {
-		check(clazz)
-		injector.registry.setBinding(clazz, InstanceBinding(instance))
+		bindInstance(clazz.starProjectedType, instance)
 	}
 	
 	override fun <T : Any> bind(clazz: KClass<T>, implementation: KClass<out T>) {
-		if (clazz == implementation) {
-			bind(clazz) { injector.make(implementation) }
-		}
-		else {
-			bindInjected(clazz) { get(implementation) }
-		}
+		bind(clazz.starProjectedType, implementation)
 	}
 	
 	override fun <T : Any> bind(clazz: KClass<T>, producer: () -> T) {
-		bindInjected(clazz) { producer() }
+		bind(clazz.starProjectedType, producer)
 	}
 	
 	override fun <T : Any> bindInjected(clazz: KClass<T>, producer: Injector.() -> T) {
-		check(clazz)
-		injector.registry.setBinding(clazz, ReplaceBindingTyped(clazz, injector, producer))
+		bindInjected(clazz.starProjectedType, producer)
 	}
 	
 	override fun <T : Any> bindSupplier(clazz: KClass<T>, implementation: KClass<out T>) {
-		check(clazz)
-		if (clazz == implementation) {
-			bindSupplier(clazz) { injector.make(implementation) }
-		}
-		else {
-			injector.registry.setBinding(clazz, ImplementationBinding(injector, implementation))
-		}
+		bindSupplier(clazz.starProjectedType, implementation)
 	}
 	
 	override fun <T : Any> bindSupplier(clazz: KClass<T>, producer: () -> T) {
-		bindSupplierInjected(clazz) { producer() }
+		bindSupplier(clazz.starProjectedType, producer)
 	}
 	
 	override fun <T : Any> bindSupplierInjected(clazz: KClass<T>, function: Injector.() -> T) {
-		check(clazz)
-		injector.registry.setBinding(clazz, SupplierBinding(injector, function))
+		bindSupplierInjected(clazz.starProjectedType, function)
+	}
+	
+	
+	override fun <T : Any> bindInstance(type: KType, instance: T) {
+		val key = checked(type)
+		injector.registry.setBinding(key, InstanceBinding(instance))
+	}
+	
+	override fun <T : Any> bind(type: KType, implementation: KClass<out T>) {
+		if (type.jvmErasure == implementation) {
+			bind(type) { injector.make(implementation) }
+		}
+		else {
+			bindInjected(type) { get(implementation) }
+		}
+	}
+	
+	override fun <T : Any> bind(type: KType, producer: () -> T) {
+		bindInjected(type) { producer() }
+	}
+	
+	override fun <T : Any> bindInjected(type: KType, producer: Injector.() -> T) {
+		val key = checked(type)
+		injector.registry.setBinding(key, ReplaceBindingTyped(key, injector, producer))
+	}
+	
+	override fun <T : Any> bindSupplier(type: KType, implementation: KClass<out T>) {
+		if (type.jvmErasure == implementation) {
+			bindSupplier(type) { injector.make(implementation) }
+		}
+		else {
+			val key = checked(type)
+			injector.registry.setBinding(key, ImplementationBinding(injector, key, implementation))
+		}
+	}
+	
+	override fun <T : Any> bindSupplier(type: KType, producer: () -> T) {
+		bindSupplierInjected(type) { producer() }
+	}
+	
+	override fun <T : Any> bindSupplierInjected(type: KType, producer: Injector.() -> T) {
+		val key = checked(type)
+		injector.registry.setBinding(key, SupplierBinding(injector, key, producer))
 	}
 	
 	
@@ -81,7 +113,7 @@ internal class BinderImpl(
 	
 	override fun <T : Any> bindSupplier(name: NamedType<T>, implementation: KClass<out T>) {
 		check(name)
-		injector.registry.setBinding(name, ImplementationBinding(injector, implementation))
+		injector.registry.setBinding(name, ImplementationBinding(injector, name, implementation))
 	}
 	
 	override fun <T : Any> bindSupplier(name: NamedType<T>, producer: () -> T) {
@@ -90,31 +122,31 @@ internal class BinderImpl(
 	
 	override fun <T : Any> bindSupplierInjected(name: NamedType<T>, producer: Injector.() -> T) {
 		check(name)
-		injector.registry.setBinding(name, SupplierBinding(injector, producer))
+		injector.registry.setBinding(name, SupplierBinding(injector, name, producer))
 	}
 	
 	
-	override fun <T : Any> bindFactory(clazz: KClass<T>, init: (Binder.Factory) -> Unit) {
-		check(clazz)
-		injector.registry.setBinding(clazz, ReplaceBindingTyped(clazz, injector, createProxyFactory(clazz, init)))
+	override fun <T : Any> bindFactory(clazz: KClass<T>, init: (Binder.FactoryBinder) -> Unit) {
+		val key = checked(clazz.starProjectedType)
+		injector.registry.setBinding(key, ReplaceBindingTyped(key, injector, createProxyFactory(clazz, init)))
 	}
 	
-	override fun <T : Any> bindFactorySupplier(clazz: KClass<T>, init: (Binder.Factory) -> Unit) {
-		check(clazz)
-		injector.registry.setBinding(clazz, SupplierBinding(injector, createProxyFactory(clazz, init)))
+	override fun <T : Any> bindFactorySupplier(clazz: KClass<T>, init: (Binder.FactoryBinder) -> Unit) {
+		val key = checked(clazz.starProjectedType)
+		injector.registry.setBinding(key, SupplierBinding(injector, key, createProxyFactory(clazz, init)))
 	}
 	
-	override fun <T : Any> bindFactory(name: NamedType<T>, clazz: KClass<out T>, init: (Binder.Factory) -> Unit) {
+	override fun <T : Any> bindFactory(name: NamedType<T>, clazz: KClass<out T>, init: (Binder.FactoryBinder) -> Unit) {
 		check(name)
 		injector.registry.setBinding(name, ReplaceBindingNamed(name, injector, createProxyFactory(clazz, init)))
 	}
 	
-	override fun <T : Any> bindFactorySupplier(name: NamedType<T>, clazz: KClass<out T>, init: (Binder.Factory) -> Unit) {
+	override fun <T : Any> bindFactorySupplier(name: NamedType<T>, clazz: KClass<out T>, init: (Binder.FactoryBinder) -> Unit) {
 		check(name)
-		injector.registry.setBinding(name, SupplierBinding(injector, createProxyFactory(clazz, init)))
+		injector.registry.setBinding(name, SupplierBinding(injector, name, createProxyFactory(clazz, init)))
 	}
 	
-	private fun <T : Any> createProxyFactory(factoryClass: KClass<T>, init: (Binder.Factory) -> Unit): (InjectorImpl) -> T {
+	private fun <T : Any> createProxyFactory(factoryClass: KClass<T>, init: (Binder.FactoryBinder) -> Unit): (InjectorImpl) -> T {
 		return ProxyFactoryBuilder(factoryClass).apply(init)::build
 	}
 	
@@ -144,10 +176,12 @@ internal class BinderImpl(
 		injector.registry.addProduceObserver(observer)
 	}
 	
-	private fun check(type: KClass<*>) {
-		if (strong && injector.registry.hasBinding(type)) {
-			throw InjectException("Type '$type' is already binded")
+	private fun checked(type: KType): TypeKey {
+		val key = TypeKey.of(type)
+		if (strong && injector.registry.hasBinding(key)) {
+			throw InjectException("Type '$key' is already binded")
 		}
+		return key
 	}
 	
 	private fun check(name: NamedType<*>) {

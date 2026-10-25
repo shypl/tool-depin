@@ -2,6 +2,7 @@ package org.shypl.tool.depin
 
 import kotlin.reflect.KClass
 import kotlin.reflect.KParameter
+import kotlin.reflect.KType
 
 interface Binder {
 	fun <T : Any> bindInstance(clazz: KClass<T>, instance: T)
@@ -19,6 +20,26 @@ interface Binder {
 	fun <T : Any> bindSupplierInjected(clazz: KClass<T>, function: Injector.() -> T)
 	
 	
+	/*
+	 * Variants with KType bind a generic type with its type arguments, e.g. `List<String>` apart from `List<Int>`.
+	 * The type must describe T. The KClass-based variants bind the star-projected type.
+	 */
+	
+	fun <T : Any> bindInstance(type: KType, instance: T)
+	
+	fun <T : Any> bind(type: KType, implementation: KClass<out T>)
+	
+	fun <T : Any> bind(type: KType, producer: () -> T)
+	
+	fun <T : Any> bindInjected(type: KType, producer: Injector.() -> T)
+	
+	fun <T : Any> bindSupplier(type: KType, implementation: KClass<out T>)
+	
+	fun <T : Any> bindSupplier(type: KType, producer: () -> T)
+	
+	fun <T : Any> bindSupplierInjected(type: KType, producer: Injector.() -> T)
+	
+	
 	fun <T : Any> bindInstance(name: NamedType<T>, instance: T)
 	
 	fun <T : Any> bind(name: NamedType<T>, implementation: KClass<out T>)
@@ -34,14 +55,14 @@ interface Binder {
 	fun <T : Any> bindSupplierInjected(name: NamedType<T>, producer: Injector.() -> T)
 	
 	
-	fun <T : Any> bindFactory(clazz: KClass<T>, init: Factory.() -> Unit = {})
+	fun <T : Any> bindFactory(clazz: KClass<T>, init: FactoryBinder.() -> Unit = {})
 	
-	fun <T : Any> bindFactorySupplier(clazz: KClass<T>, init: Factory.() -> Unit = {})
+	fun <T : Any> bindFactorySupplier(clazz: KClass<T>, init: FactoryBinder.() -> Unit = {})
 	
 	
-	fun <T : Any> bindFactory(name: NamedType<T>, clazz: KClass<out T>, init: Factory.() -> Unit = {})
+	fun <T : Any> bindFactory(name: NamedType<T>, clazz: KClass<out T>, init: FactoryBinder.() -> Unit = {})
 	
-	fun <T : Any> bindFactorySupplier(name: NamedType<T>, clazz: KClass<out T>, init: Factory.() -> Unit = {})
+	fun <T : Any> bindFactorySupplier(name: NamedType<T>, clazz: KClass<out T>, init: FactoryBinder.() -> Unit = {})
 	
 	
 	fun addSmartProducerForClass(producer: (KClass<*>) -> Any?)
@@ -58,7 +79,7 @@ interface Binder {
 	fun addProduceObserverAfter(observer: (KClass<*>, Any) -> Unit)
 	
 	
-	interface Factory {
-		fun <T : Any> bind(clazz: KClass<T>, implementation: KClass<out T>): Factory
+	interface FactoryBinder {
+		fun <T : Any> bind(clazz: KClass<T>, implementation: KClass<out T>): FactoryBinder
 	}
 }

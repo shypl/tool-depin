@@ -1,6 +1,8 @@
 package org.shypl.tool.depin.internal.bindings
 
+import org.shypl.tool.depin.InjectException
 import org.shypl.tool.depin.internal.Binding
+import org.shypl.tool.depin.internal.callUnwrapped
 import kotlin.reflect.KCallable
 
 internal class MemberBinding<T : Any>(
@@ -9,6 +11,7 @@ internal class MemberBinding<T : Any>(
 ) : Binding<T> {
 	override fun get(): T {
 		@Suppress("UNCHECKED_CAST")
-		return member.call(obj) as T
+		return member.callUnwrapped(obj) as T?
+			?: throw InjectException("Member '$member' binded to '${member.returnType}' returned null")
 	}
 }

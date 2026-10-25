@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class TestInjectAnnotations {
@@ -79,5 +80,112 @@ class TestInjectAnnotations {
 		assertFailsWith<InjectException> {
 			injector.get<StubBadFactory>()
 		}
+	}
+	
+	@Test
+	fun bind_by_InjectBind_on_interface_not_overrides_explicit_binding() {
+		val storage = StubStorageImpl()
+		val injector = Injector {
+			bind<StubStorage>(storage)
+		}
+		
+		injector.get<StubAutoBindedByInterface>()
+		
+		assertSame(storage, injector.get<StubStorage>())
+	}
+	
+	@Test
+	fun bind_by_InjectBind_on_property_not_overrides_explicit_binding() {
+		val user = StubUserImpl(1)
+		val injector = Injector {
+			bind<StubUser>(user)
+		}
+		
+		injector.get<StubWithAutoBindProperty>()
+		
+		assertSame(user, injector.get<StubUser>())
+	}
+	
+	@Test
+	fun proxyFactory_with_inherited_member() {
+		val injector = Injector {}
+		
+		val f = injector.get<StubInheritedFactory>()
+		
+		assertTrue(f.createEmpty() is StubEmpty)
+		assertTrue(f.createStorage() is StubStorageImpl)
+	}
+	
+	@Test
+	fun proxyFactory_with_object_member() {
+		val injector = Injector {}
+		
+		assertSame(StubObject, injector.get<StubObjectFactory>().createObject())
+	}
+	
+	@Test
+	fun proxyFactory_with_covariant_override() {
+		val injector = Injector {}
+		
+		val f: StubCovariantBaseFactory = injector.get<StubCovariantFactory>()
+		
+		assertTrue(f.create() is StubStorageImpl)
+		assertEquals(3, injector.get<StubCovariantFactory>().create(3).id)
+	}
+	
+	@Test
+	fun fail_on_InjectImplementation_not_subtype() {
+		val injector = Injector {}
+		
+		assertFailsWith<InjectException> {
+			injector.get<StubWrongImplementation>()
+		}
+	}
+	
+	@Test
+	fun proxyFactory_failed_on_InjectImplementation_member_not_subtype() {
+		val injector = Injector {}
+		
+		assertFailsWith<InjectException> {
+			injector.get<StubWrongImplementationFactory>()
+		}
+	}
+	
+	@Test
+	fun fail_on_InjectBind_property_returns_null() {
+		val injector = Injector {}
+		
+		injector.get<StubWithNullableBindProperty>()
+		
+		assertFailsWith<InjectException> {
+			injector.get<StubStorage>()
+		}
+	}
+	
+	@Test
+	fun proxyFactory_member_with_InjectImplementation_on_return_type() {
+		val injector = Injector {}
+		
+		assertTrue(injector.get<StubImplementationFactory>().create() is StubAutoImplementationImpl)
+	}
+	
+	@Test
+	fun proxyFactory_member_result_binded_by_InjectBind() {
+		val injector = Injector {}
+		
+		val a = injector.get<StubAutoBindedFactory>().create()
+		
+		assertSame(a, injector.get<StubAutoBinded>())
+	}
+	
+	@Test
+	fun bind_by_InjectBind_with_name_on_class_on_first_lookup() {
+		val injector = Injector {}
+		
+		val a = injector.get<StubNamedAutoBinded>("named")
+		val b = injector.get<StubNamedAutoBinded>("named")
+		
+		assertSame(a, b)
+		assertSame(a, injector.get<StubNamedAutoBindedReceiver>().value)
 	}
 }

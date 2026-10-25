@@ -61,4 +61,18 @@ class TestBindFactory {
 			builder.build()
 		}
 	}
+	
+	@Test
+	fun bind_applies_to_all_members_with_return_type() {
+		val injector = Injector {
+			bindFactory<StubSameReturnTypeFactory> {
+				bind<StubUser, StubUserImpl>()
+			}
+		}
+		
+		val factory = injector.get<StubSameReturnTypeFactory>()
+		
+		assertEquals(1, factory.createUser(1).id)
+		assertEquals(2, factory.createAnotherUser(2).id)
+	}
 }

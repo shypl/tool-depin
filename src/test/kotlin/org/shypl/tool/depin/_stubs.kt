@@ -103,3 +103,169 @@ class StubCircularBImpl(c: StubCircularC)
 
 @Inject
 class StubCircularC(a: StubCircularA)
+
+@Inject
+class StubWithoutPrimaryConstructor {
+	constructor(value: Int)
+}
+
+@Inject
+object StubObject
+
+@Inject
+class StubSlow {
+	init {
+		Thread.sleep(100)
+	}
+}
+
+@Inject
+@Bind
+class StubSlowAutoBinded {
+	init {
+		Thread.sleep(100)
+	}
+}
+
+interface StubBaseFactory {
+	fun createEmpty(): StubEmpty
+}
+
+@Factory
+interface StubInheritedFactory : StubBaseFactory {
+	fun createStorage(): StubStorageImpl
+}
+
+@Factory
+interface StubObjectFactory {
+	fun createObject(): StubObject
+}
+
+
+@Factory
+interface StubSameReturnTypeFactory {
+	fun createUser(id: Int): StubUser
+	
+	fun createAnotherUser(id: Int): StubUser
+}
+
+interface StubCovariantBaseFactory {
+	fun create(): StubStorage
+}
+
+@Factory
+interface StubCovariantFactory : StubCovariantBaseFactory {
+	fun create(id: Int): StubUserImpl
+	
+	override fun create(): StubStorageImpl
+}
+
+@Implementation(StubEmpty::class)
+interface StubWrongImplementation
+
+@Factory
+interface StubWrongImplementationFactory {
+	@Implementation(StubEmpty::class)
+	fun createStorage(): StubStorage
+}
+
+@Inject
+class StubThrowing {
+	init {
+		throw IllegalStateException("stub")
+	}
+}
+
+@Inject
+class StubWithDefault(val empty: StubEmpty, val value: Int = 5)
+
+@Inject
+class StubWithNullable(val storage: StubStorage?)
+
+@Factory
+interface StubWithDefaultFactory {
+	fun create(empty: StubEmpty): StubWithDefault
+}
+
+@Inject
+abstract class StubAbstract
+
+@Inject
+sealed class StubSealed
+
+@Inject
+enum class StubEnum { A }
+
+@Inject
+class StubWithNullableBindProperty {
+	@Bind
+	val storage: StubStorage? = null
+}
+
+class StubInjectTarget {
+	fun member(empty: StubEmpty): StubEmpty = empty
+	
+	fun withDefault(value: Int = 7): Int = value
+	
+	fun throwing(empty: StubEmpty): Nothing = throw IllegalStateException("stub")
+}
+
+fun stubTopLevel(empty: StubEmpty): StubEmpty = empty
+
+fun StubInjectTarget.stubExtension(empty: StubEmpty): Pair<StubInjectTarget, StubEmpty> = this to empty
+
+@Factory
+interface StubSubtypeParameterFactory {
+	fun createManager(storage: StubStorageImpl): StubUserManagerImpl
+	
+	fun createWithNullable(storage: StubStorage): StubWithNullable
+}
+
+@Inject
+class StubNeedsInjector(val injector: Injector)
+
+@Factory
+interface StubImplementationFactory {
+	fun create(): StubAutoImplementation
+}
+
+@Factory
+interface StubAutoBindedFactory {
+	fun create(): StubAutoBinded
+}
+
+@Inject
+@Bind
+class StubAutoBindedStorage : StubStorage
+
+@Inject
+class StubGenericConsumer(val strings: List<String>, val ints: List<Int>)
+
+@Inject
+class StubListConsumer(val strings: List<String>)
+
+interface StubProvider<T> {
+	fun provide(): T
+}
+
+@Inject
+class StubStringProvider : @Bind StubProvider<String> {
+	override fun provide(): String = "provided"
+}
+
+@Inject
+class StubProviderConsumer(val provider: StubProvider<String>)
+
+@Inject
+@Bind("named")
+class StubNamedAutoBinded
+
+@Inject
+class StubNamedAutoBindedReceiver(@Named("named") val value: StubNamedAutoBinded)
+
+@Factory
+interface StubFactoryWithDefault {
+	fun createEmpty(): StubEmpty
+	
+	fun answer(): Int = 42
+}

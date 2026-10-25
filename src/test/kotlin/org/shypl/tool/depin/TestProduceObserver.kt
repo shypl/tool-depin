@@ -1,6 +1,8 @@
 package org.shypl.tool.depin
 
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -35,4 +37,20 @@ class TestProduceObserver {
 		assertSame(obj, observed)
 	}
 	
+	@Test
+	fun object_observed_once() {
+		val before = AtomicInteger()
+		val after = AtomicInteger()
+		
+		val injector = Injector {
+			addProduceObserverBefore<StubObject> { before.incrementAndGet() }
+			addProduceObserverAfter<StubObject> { _, _ -> after.incrementAndGet() }
+		}
+		
+		injector.get<StubObject>()
+		injector.get<StubObject>()
+		
+		assertEquals(1, before.get())
+		assertEquals(1, after.get())
+	}
 }
