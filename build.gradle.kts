@@ -19,10 +19,10 @@ repositories {
 
 dependencies {
 	implementation(kotlin("reflect"))
-	implementation("org.shypl.tool:tool-logging:2.0.0-SNAPSHOT")
+	implementation("org.shypl.tool:tool-logging:2.0.0")
 	
 	testImplementation(kotlin("test"))
-	testImplementation("ch.qos.logback:logback-classic:1.6.5")
+	testImplementation("ch.qos.logback:logback-classic:1.6.8")
 }
 
 java {
